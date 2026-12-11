@@ -4,3 +4,8 @@ voice-test/results/
 *.wav
 *.mp3
 __pycache__/
+.env
+data/
+tools/
+voice/ref.*
+.pytest_cache/
