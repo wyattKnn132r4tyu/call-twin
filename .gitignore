@@ -1,0 +1,6 @@
+.venv/
+voice-test/results/
+*.m4a
+*.wav
+*.mp3
+__pycache__/
