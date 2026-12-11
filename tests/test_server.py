@@ -129,3 +129,16 @@ def test_spoofed_caller_id_gets_no_contact_context():
     assert "<Record" in r.text  # treated as a stranger, so voicemail in contacts mode
     r = post_signed(client, "/twilio/voice", {"CallSid": "CA2", "From": "+15551234567", "StirVerstat": "TN-Validation-Passed-A"})
     assert "<Connect>" in r.text
+
+
+def test_a_crashed_call_still_gets_recorded():
+    srv, client, _, finished = make()
+
+    async def boom(ws, start, pending):
+        raise RuntimeError("gpu fell over")
+
+    srv._run_call = boom
+    r = post_signed(client, "/twilio/voice", {"CallSid": "CA1", "From": "+15551234567"})
+    stream(client, session_from(r.text))
+    assert srv.busy is False
+    assert len(finished) == 1 and "crashed" in finished[0].transcript[0]["text"]

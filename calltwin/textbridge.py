@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import base64
 
 import httpx
@@ -43,16 +44,22 @@ class TextBridge:
         if recording:
             body["recording_b64"] = base64.b64encode(recording).decode()
             body["recording_mime"] = mime
-        for attempt in range(3):
+        for attempt in range(4):
+            if attempt:
+                # Back off (5 s, 20 s, 60 s): a sleeping or redeploying Edge Function needs a moment,
+                # and three instant retries just failed three times in a row.
+                await asyncio.sleep((5, 20, 60)[attempt - 1])
             try:
                 async with httpx.AsyncClient(timeout=60) as c:
                     r = await c.post(f"{self.url}/save", json=body, headers=self._headers())
-                    if r.status_code < 500:
-                        r.raise_for_status()
-                        return r.json()
+                if r.status_code < 500:
+                    r.raise_for_status()
+                    return r.json()
+                logger.warning(f"text-bridge save attempt {attempt + 1} got {r.status_code}")
             except httpx.HTTPStatusError as e:
                 logger.error(f"text-bridge refused the call: {e.response.status_code} {e.response.text[:200]}")
                 return None
             except Exception as e:
                 logger.warning(f"text-bridge save attempt {attempt + 1} failed: {e}")
+        logger.error("text-bridge save gave up; the call is only in the local copy (data/calls)")
         return None

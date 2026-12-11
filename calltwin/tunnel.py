@@ -49,6 +49,8 @@ async def start_quick_tunnel(port: int, timeout: float = 45) -> tuple[str, async
         while await proc.stdout.readline():
             pass
 
-    asyncio.create_task(drain())
+    # Keep a reference (asyncio holds tasks weakly). If this got garbage-collected the pipe
+    # would fill up, cloudflared would block, and calls would stop reaching the PC.
+    proc._drain_task = asyncio.create_task(drain())  # type: ignore[attr-defined]
     logger.info(f"Tunnel up: {url}")
     return url, proc

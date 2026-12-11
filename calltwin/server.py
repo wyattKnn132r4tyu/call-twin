@@ -56,11 +56,20 @@ class CallServer:
         self.sessions: dict[str, Pending] = {}
         self.voicemail_callers: dict[str, Caller] = {}
         self.busy = False  # one AI call at a time: one GPU
+        self._tasks: set[asyncio.Task] = set()
         self._run_call = run_call  # injectable for tests
         self._finish = finish_call or finish
         self.app = self._build()
 
     # ---- helpers ---------------------------------------------------------
+
+    def _spawn(self, coro):
+        """create_task, but keep a reference: asyncio only holds weak ones, so an unreferenced
+        after-call task (summary, save, notification) can be garbage-collected mid-way."""
+        task = asyncio.create_task(coro)
+        self._tasks.add(task)
+        task.add_done_callback(self._tasks.discard)
+        return task
 
     def _url(self, path: str) -> str:
         return f"{self.public_url}{path}"
@@ -135,6 +144,9 @@ class CallServer:
             if reason:
                 logger.info(f"Sending to voicemail: {reason}")
                 self.voicemail_callers[call_sid] = caller
+                # Callers who hang up before the beep never get a recording callback; don't keep them forever.
+                while len(self.voicemail_callers) > 200:
+                    self.voicemail_callers.pop(next(iter(self.voicemail_callers)))
                 return xml(self._voicemail())
 
             self._gc_sessions()
@@ -155,7 +167,7 @@ class CallServer:
             if form is None:
                 return PlainTextResponse("forbidden", status_code=403)
             if form.get("RecordingStatus", "completed") == "completed" and form.get("RecordingUrl"):
-                asyncio.create_task(self._handle_voicemail(form))
+                self._spawn(self._handle_voicemail(form))
             return JSONResponse({"ok": True})
 
         @app.websocket("/twilio/stream")
@@ -173,15 +185,27 @@ class CallServer:
                 await ws.close(code=1008)
                 return
             self.busy = True
+            result = None
             try:
                 result = await self._run_phone_call(ws, start, pending)
+            except Exception as e:
+                # Still leave a record: who called and that the AI broke, so a missed
+                # call from Mom isn't silently lost.
+                logger.exception(f"call pipeline crashed: {e}")
+                result = CallResult(
+                    call_sid=pending.call_sid,
+                    caller=pending.caller,
+                    started_at=dt.datetime.now(dt.timezone.utc),
+                    duration_s=0,
+                    transcript=[{"who": "me", "text": f"(the AI crashed during this call: {type(e).__name__})"}],
+                )
             finally:
                 self.busy = False
                 try:
                     await ws.close()
                 except Exception:
                     pass  # usually already closed by the pipeline or Twilio
-            asyncio.create_task(self._finish(self.cfg, result, self.bridge))
+            self._spawn(self._finish(self.cfg, result, self.bridge))
 
         return app
 
