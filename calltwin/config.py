@@ -118,6 +118,11 @@ class Config:
             out.append("CT_ANSWER must be 'contacts' or 'everyone'.")
         if self.answer == "contacts" and not self.text_bridge_url:
             out.append("CT_ANSWER=contacts needs TEXT_BRIDGE_URL, or nobody counts as a contact. Use CT_ANSWER=everyone to test.")
+        if self.ntfy_topic and (len(self.ntfy_topic) < 16 or self.ntfy_topic.isalpha()):
+            out.append(
+                "NTFY_TOPIC is too easy to guess, and anyone who guesses it reads your call summaries. "
+                "Use 16+ characters with some random letters and numbers, e.g. wyatt-calls-7f3k9q2m."
+            )
         if phone:
             if not (self.twilio_account_sid and self.twilio_auth_token):
                 out.append("TWILIO_ACCOUNT_SID / TWILIO_AUTH_TOKEN are empty.")

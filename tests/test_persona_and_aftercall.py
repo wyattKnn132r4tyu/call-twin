@@ -64,3 +64,10 @@ def test_notification_text():
     assert "- Bring chairs Sunday" in body
     title, body = notification_text(Config(notify_detail="short"), r, {**s, "urgent": True})
     assert title.startswith("URGENT") and "chairs" not in body
+
+
+def test_guessable_ntfy_topic_is_refused():
+    from calltwin.config import Config
+
+    assert any("NTFY_TOPIC" in p for p in Config(ntfy_topic="wyattcalls").problems(phone=False))
+    assert not any("NTFY_TOPIC" in p for p in Config(ntfy_topic="wyatt-calls-7f3k9q2m").problems(phone=False))

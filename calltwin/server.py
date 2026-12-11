@@ -114,7 +114,14 @@ class CallServer:
             if form is None:
                 return PlainTextResponse("forbidden", status_code=403)
             call_sid, number = form.get("CallSid", ""), form.get("From") or None
-            caller = Caller.from_lookup(number, await self.bridge.lookup(number))
+            # Caller ID is easy to fake. If the carrier's STIR/SHAKEN check says this number
+            # was spoofed, don't hand the AI that contact's name and recent texts.
+            verstat = form.get("StirVerstat", "")
+            if "Failed" in verstat:
+                logger.warning(f"Caller ID failed verification ({verstat}); treating as unknown")
+                caller = Caller(phone=number)
+            else:
+                caller = Caller.from_lookup(number, await self.bridge.lookup(number))
             logger.info(f"Incoming call from {caller.label} (known={caller.known})")
 
             if self.cfg.answer == "contacts" and not caller.known:

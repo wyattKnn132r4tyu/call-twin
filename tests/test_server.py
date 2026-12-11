@@ -121,3 +121,11 @@ def test_second_caller_while_first_is_still_connecting_goes_to_voicemail():
     assert "<Connect>" in r.text  # first call handed a session, audio not connected yet
     r = post_signed(client, "/twilio/voice", {"CallSid": "CA2", "From": "+15551234567"})
     assert "<Record" in r.text and "<Connect>" not in r.text
+
+
+def test_spoofed_caller_id_gets_no_contact_context():
+    _, client, _, _ = make()
+    r = post_signed(client, "/twilio/voice", {"CallSid": "CA1", "From": "+15551234567", "StirVerstat": "TN-Validation-Failed"})
+    assert "<Record" in r.text  # treated as a stranger, so voicemail in contacts mode
+    r = post_signed(client, "/twilio/voice", {"CallSid": "CA2", "From": "+15551234567", "StirVerstat": "TN-Validation-Passed-A"})
+    assert "<Connect>" in r.text
