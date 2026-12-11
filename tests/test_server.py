@@ -20,7 +20,7 @@ class FakeBridge:
     def __init__(self, known=("+15551234567",)):
         self.known = known
 
-    async def lookup(self, phone, timeout=2.5):
+    async def lookup(self, phone, timeout=8.0):
         if phone in self.known:
             return {"known": True, "phone": phone, "name": "Mom", "recent": [], "style": {}}
         return {"known": False, "phone": phone, "name": None, "recent": [], "style": {}}
@@ -113,3 +113,11 @@ def test_second_caller_goes_to_voicemail_while_busy():
     srv.busy = True
     r = post_signed(client, "/twilio/voice", {"CallSid": "CA3", "From": "+15551234567"})
     assert "<Record" in r.text
+
+
+def test_second_caller_while_first_is_still_connecting_goes_to_voicemail():
+    _, client, _, _ = make()
+    r = post_signed(client, "/twilio/voice", {"CallSid": "CA1", "From": "+15551234567"})
+    assert "<Connect>" in r.text  # first call handed a session, audio not connected yet
+    r = post_signed(client, "/twilio/voice", {"CallSid": "CA2", "From": "+15551234567"})
+    assert "<Record" in r.text and "<Connect>" not in r.text

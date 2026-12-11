@@ -19,8 +19,12 @@ class TextBridge:
     def _headers(self):
         return {"authorization": f"Bearer {self.token}"}
 
-    async def lookup(self, phone: str | None, timeout: float = 2.5) -> dict | None:
-        """Who's calling. None if text-bridge is off, slow or down; the call still gets answered."""
+    async def lookup(self, phone: str | None, timeout: float = 8.0) -> dict | None:
+        """Who's calling. None if text-bridge is off, slow or down; the call still gets answered.
+
+        8 s, not 2-3: a cold Supabase Edge Function can take a few seconds to boot, and
+        with CT_ANSWER=contacts a timed-out lookup sends a real contact to voicemail.
+        Twilio waits 15 s for the webhook, so this still leaves plenty of room."""
         if not self.enabled or not phone:
             return None
         try:

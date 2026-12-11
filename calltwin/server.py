@@ -82,6 +82,11 @@ class CallServer:
             after_url=self._url("/twilio/after-record"),
         )
 
+    def _reserved(self) -> bool:
+        """A call was handed a session and its audio stream hasn't connected yet."""
+        self._gc_sessions()
+        return bool(self.sessions)
+
     def _gc_sessions(self):
         now = time.monotonic()
         for k in [k for k, p in self.sessions.items() if now - p.created > SESSION_TTL_S]:
@@ -114,7 +119,9 @@ class CallServer:
 
             if self.cfg.answer == "contacts" and not caller.known:
                 reason = "not in contacts"
-            elif self.busy:
+            elif self.busy or self._reserved():
+                # _reserved: a second call that rings while the first is still connecting
+                # would get a session too, then be hung up on at the websocket. Voicemail instead.
                 reason = "already on another call"
             else:
                 reason = None
