@@ -27,6 +27,10 @@ def _env(name: str, default: str = "") -> str:
     return os.environ.get(name, default).strip()
 
 
+def _float(value: str) -> float | None:
+    return float(value) if value.strip() else None
+
+
 def _path(value: str) -> Path:
     p = Path(value)
     return p if p.is_absolute() else ROOT / p
@@ -48,6 +52,11 @@ class Config:
     elevenlabs_api_key: str = ""
     elevenlabs_voice_id: str = ""
     elevenlabs_model: str = "eleven_flash_v2_5"
+    # Delivery knobs (blank = ElevenLabs' saved settings for the voice).
+    elevenlabs_stability: float | None = None
+    elevenlabs_similarity: float | None = None
+    elevenlabs_style: float | None = None
+    elevenlabs_speed: float | None = None
 
     # Ears.
     stt_model: str = "deepdml/faster-whisper-large-v3-turbo-ct2"
@@ -95,6 +104,10 @@ class Config:
             elevenlabs_api_key=_env("ELEVENLABS_API_KEY"),
             elevenlabs_voice_id=_env("ELEVENLABS_VOICE_ID"),
             elevenlabs_model=_env("CT_ELEVENLABS_MODEL", "eleven_flash_v2_5"),
+            elevenlabs_stability=_float(_env("CT_ELEVENLABS_STABILITY")),
+            elevenlabs_similarity=_float(_env("CT_ELEVENLABS_SIMILARITY")),
+            elevenlabs_style=_float(_env("CT_ELEVENLABS_STYLE")),
+            elevenlabs_speed=_float(_env("CT_ELEVENLABS_SPEED")),
             stt_model=_env("CT_STT_MODEL", "deepdml/faster-whisper-large-v3-turbo-ct2"),
             stt_device=_env("CT_STT_DEVICE", "auto"),
             answer=_env("CT_ANSWER", "contacts").lower(),

@@ -36,7 +36,9 @@ def make_tts(cfg: Config):
 
         return ElevenLabsTTSService(
             api_key=cfg.elevenlabs_api_key,
-            settings=ElevenLabsTTSService.Settings(voice=cfg.elevenlabs_voice_id, model=cfg.elevenlabs_model),
+            settings=ElevenLabsTTSService.Settings(
+                voice=cfg.elevenlabs_voice_id, model=cfg.elevenlabs_model, **_elevenlabs_knobs(cfg)
+            ),
         )
     if cfg.voice_engine == "pocket":
         from pipecat.services.pocket_tts.tts import PocketTTSService
@@ -60,6 +62,12 @@ def render_greeting(cfg: Config, text: str):
         return None
 
 
+def _elevenlabs_knobs(cfg: Config) -> dict:
+    knobs = {"stability": cfg.elevenlabs_stability, "similarity_boost": cfg.elevenlabs_similarity,
+             "style": cfg.elevenlabs_style, "speed": cfg.elevenlabs_speed}
+    return {k: v for k, v in knobs.items() if v is not None}
+
+
 def _elevenlabs_render(cfg: Config, text: str):
     """One-off clip through the ElevenLabs REST API (used for the voicemail greeting)."""
     import httpx
@@ -71,7 +79,8 @@ def _elevenlabs_render(cfg: Config, text: str):
             f"https://api.elevenlabs.io/v1/text-to-speech/{cfg.elevenlabs_voice_id}",
             params={"output_format": f"pcm_{rate}"},
             headers={"xi-api-key": cfg.elevenlabs_api_key},
-            json={"text": text, "model_id": cfg.elevenlabs_model},
+            json={"text": text, "model_id": cfg.elevenlabs_model,
+                  **({"voice_settings": k} if (k := _elevenlabs_knobs(cfg)) else {})},
             timeout=30,
         )
         r.raise_for_status()

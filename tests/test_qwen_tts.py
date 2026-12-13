@@ -111,3 +111,13 @@ def test_elevenlabs_greeting(monkeypatch):
     audio, rate = render_greeting(cfg, "Hey")
     assert rate == 24000 and len(audio) == 2400 and seen["url"].endswith("/v1/text-to-speech/v1")
     assert seen["kw"]["params"]["output_format"] == "pcm_24000"
+
+
+def test_elevenlabs_knobs_pass_through():
+    from calltwin.config import Config
+    from calltwin.voices import _elevenlabs_knobs, make_tts
+
+    cfg = Config(voice_engine="elevenlabs", elevenlabs_api_key="k", elevenlabs_voice_id="v",
+                 elevenlabs_stability=0.35, elevenlabs_speed=1.05)
+    assert _elevenlabs_knobs(cfg) == {"stability": 0.35, "speed": 1.05}
+    make_tts(cfg)
