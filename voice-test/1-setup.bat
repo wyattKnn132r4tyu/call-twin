@@ -37,7 +37,7 @@ echo Installing PyTorch (the big one)...
 uv pip install --python %PY% torch torchaudio --index-url https://download.pytorch.org/whl/cu128 || goto :fail
 echo.
 echo Installing the voice and speech-to-text tools...
-uv pip install --python %PY% faster-qwen3-tts faster-whisper sounddevice scipy psutil || goto :fail
+uv pip install --python %PY% faster-qwen3-tts "transformers==5.15.1" "av<16" faster-whisper sounddevice scipy psutil || goto :fail
 
 echo.
 %PY% -c "import torch; assert torch.cuda.is_available(); print('GPU OK:', torch.cuda.get_device_name(0))"
