@@ -1,5 +1,5 @@
 # PyTorch (CUDA) is installed separately by setup.bat from PyTorch's own index.
-pipecat-ai[anthropic,whisper,silero,websocket,local]==1.18.0
+pipecat-ai[anthropic,whisper,silero,websocket,local,elevenlabs]==1.18.0
 faster-qwen3-tts>=0.5.4,<0.6
 transformers==5.15.1  # newer transformers broke faster-qwen3-tts on Windows (2026-12-13)
 anthropic>=1.17,<2

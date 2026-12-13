@@ -44,6 +44,10 @@ class Config:
     voice_ref_audio: Path = field(default_factory=lambda: ROOT / "voice" / "ref.wav")
     voice_ref_text: str = ""
     voice_chunk_size: int = 4
+    # ElevenLabs (CT_VOICE=elevenlabs): your cloned voice in the cloud, no GPU needed.
+    elevenlabs_api_key: str = ""
+    elevenlabs_voice_id: str = ""
+    elevenlabs_model: str = "eleven_flash_v2_5"
 
     # Ears.
     stt_model: str = "deepdml/faster-whisper-large-v3-turbo-ct2"
@@ -88,6 +92,9 @@ class Config:
             voice_ref_audio=ref_audio,
             voice_ref_text=ref_text,
             voice_chunk_size=int(_env("CT_VOICE_CHUNK", "4")),
+            elevenlabs_api_key=_env("ELEVENLABS_API_KEY"),
+            elevenlabs_voice_id=_env("ELEVENLABS_VOICE_ID"),
+            elevenlabs_model=_env("CT_ELEVENLABS_MODEL", "eleven_flash_v2_5"),
             stt_model=_env("CT_STT_MODEL", "deepdml/faster-whisper-large-v3-turbo-ct2"),
             stt_device=_env("CT_STT_DEVICE", "auto"),
             answer=_env("CT_ANSWER", "contacts").lower(),
@@ -114,6 +121,13 @@ class Config:
             out.append(f"No voice sample at {self.voice_ref_audio}. Copy your best clip from the voice test there.")
         if self.voice_engine == "qwen" and not self.voice_ref_text:
             out.append(f"No transcript of the voice sample. Put it in {self.voice_ref_audio.with_suffix('.txt')}.")
+        if self.voice_engine == "elevenlabs":
+            if not self.elevenlabs_api_key:
+                out.append("ELEVENLABS_API_KEY is empty. ElevenLabs > Developers > API keys.")
+            if not self.elevenlabs_voice_id:
+                out.append("ELEVENLABS_VOICE_ID is empty. ElevenLabs > Voices > your clone > copy the voice ID.")
+        if self.voice_engine not in ("qwen", "pocket", "elevenlabs"):
+            out.append("CT_VOICE must be qwen, elevenlabs or pocket.")
         if self.answer not in ("contacts", "everyone"):
             out.append("CT_ANSWER must be 'contacts' or 'everyone'.")
         if self.answer == "contacts" and not self.text_bridge_url:

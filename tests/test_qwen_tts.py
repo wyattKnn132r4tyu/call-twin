@@ -78,3 +78,36 @@ def test_runaway_voice_is_cut_off():
     total = sum(len(c) / sr for c, sr in v.stream("Hey, what's up?"))
     assert total <= qwen_tts.max_seconds_for("Hey, what's up?") + 1
     assert not v.gpu.locked()
+
+
+def test_elevenlabs_engine_builds_and_checks_keys():
+    from calltwin.config import Config
+    from calltwin.voices import make_tts
+
+    cfg = Config(voice_engine="elevenlabs", anthropic_api_key="x", answer="everyone")
+    probs = " ".join(cfg.problems(phone=False))
+    assert "ELEVENLABS_API_KEY" in probs and "ELEVENLABS_VOICE_ID" in probs
+    cfg.elevenlabs_api_key, cfg.elevenlabs_voice_id = "k", "voice123"
+    assert cfg.problems(phone=False) == []
+    tts = make_tts(cfg)
+    assert type(tts).__name__ == "ElevenLabsTTSService"
+
+
+def test_elevenlabs_greeting(monkeypatch):
+    import httpx
+    import numpy as np
+    from calltwin.config import Config
+    from calltwin.voices import render_greeting
+
+    seen = {}
+
+    def fake_post(url, **kw):
+        seen["url"], seen["kw"] = url, kw
+        return httpx.Response(200, content=(np.ones(2400, "<i2") * 1000).tobytes(),
+                              request=httpx.Request("POST", url))
+
+    monkeypatch.setattr(httpx, "post", fake_post)
+    cfg = Config(voice_engine="elevenlabs", elevenlabs_api_key="k", elevenlabs_voice_id="v1")
+    audio, rate = render_greeting(cfg, "Hey")
+    assert rate == 24000 and len(audio) == 2400 and seen["url"].endswith("/v1/text-to-speech/v1")
+    assert seen["kw"]["params"]["output_format"] == "pcm_24000"

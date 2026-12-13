@@ -11,8 +11,10 @@ When it's done, tell Claude which clip and which model (small or big) sounded mo
 ## 2. Install the call software (free, ~30 min)
 
 1. Double-click **setup.bat**. Let it run until it says **Setup done**.
-2. Double-click **set-voice.bat**, or better, open a Command Prompt in this folder and type `set-voice.bat 2`, using the number of the clip that sounded most like you.
-3. Open **.env** in Notepad. It's your settings file. If the **small** model won, change `CT_VOICE_MODEL` to `Qwen/Qwen3-TTS-12Hz-0.6B-Base`.
+2. Put your voice in `.env` (open it in Notepad):
+   - **ElevenLabs (what you're using):** in ElevenLabs go to **Developers > API keys**, make a key with Text to Speech access, and paste it after `ELEVENLABS_API_KEY=`. Then open **Voices**, click your clone, copy its **Voice ID**, and paste it after `ELEVENLABS_VOICE_ID=`. Leave `CT_VOICE=elevenlabs`. Every word the AI says uses credits, so a 2-minute call costs about 1,000 to 2,000 credits.
+   - **Free local voice instead:** set `CT_VOICE=qwen`, then run `set-voice.bat 2` in this folder, using the number of the clip that sounded most like you. If the **small** model won, change `CT_VOICE_MODEL` to `Qwen/Qwen3-TTS-12Hz-0.6B-Base`.
+3. If you switch back and forth, only `CT_VOICE` changes. Everything else stays the same.
 4. Open **persona.md** in Notepad and fill in a few facts about yourself. The AI may say anything in this file out loud, so don't put secrets in it.
 
 ## 3. Get a Claude API key (costs money: about 1 cent per call)
