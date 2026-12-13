@@ -41,3 +41,11 @@ On the results page, play your original clip, then the clones. Everything plays 
 - **Lag:** the page says whether the speed is fine for calls.
 
 Then tell me which clip and model sounded most like you, and give it a 1-10. The file `results\summary.json` has all the numbers if I need them.
+
+## Picking the clips yourself
+
+If the automatic picks grab someone else's voice, game audio or a movie, check
+`results\transcript.txt` (every line with its time) and choose 3 stretches of 8-15
+seconds where it's only you talking. Then run, from the voice-test folder:
+
+    2-run-test.bat --clips "4:10-4:24,9:02-9:15,12:30-12:44"

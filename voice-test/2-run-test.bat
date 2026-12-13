@@ -7,6 +7,6 @@ if not exist ".venv\Scripts\python.exe" (
   pause
   exit /b 1
 )
-.venv\Scripts\python.exe voice_test.py
+.venv\Scripts\python.exe voice_test.py %*
 echo.
 pause

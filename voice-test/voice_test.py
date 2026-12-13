@@ -157,6 +157,36 @@ def pick_clips(segs):
     return chosen
 
 
+def parse_time(t):
+    """'4:10' or '250' or '1:02:03' -> seconds."""
+    secs = 0.0
+    for part in t.strip().split(":"):
+        secs = secs * 60 + float(part)
+    return secs
+
+
+def clips_from_times(spec, segs):
+    """--clips "4:10-4:24,9:02-9:15": use exactly these stretches; text comes from the transcript."""
+    out = []
+    for item in spec.split(","):
+        a, b = item.split("-")
+        start, end = parse_time(a), parse_time(b)
+        inside = [s for s in segs if s.end > start and s.start < end]
+        if not inside:
+            log(f"  Nothing was said between {a} and {b}; skipping that one.")
+            continue
+        # Snap to whole sentences so the clip's words match its text exactly.
+        start, end = min(s.start for s in inside), max(s.end for s in inside)
+        out.append({"start": max(0.0, start - 0.1), "end": end + 0.15, "dur": end - start,
+                    "text": " ".join(s.text.strip() for s in inside), "score": 0.0})
+    return out
+
+
+def write_transcript(segs):
+    lines = [f"{int(s.start // 60)}:{s.start % 60:04.1f}  {s.text.strip()}" for s in segs]
+    (RESULTS / "transcript.txt").write_text("\n".join(lines), encoding="utf-8")
+
+
 def save_clips(rec_path, clips):
     import soundfile as sf
     from faster_whisper.audio import decode_audio
@@ -313,7 +343,15 @@ class Tee:
         self.stream.flush()
 
 
+CLIPS_ARG = None
+
+
 def main():
+    global CLIPS_ARG
+    # Optional: python voice_test.py --clips "4:10-4:24,9:02-9:15,12:30-12:44"
+    # (minutes:seconds in the recording). Full transcript with times: results/transcript.txt
+    if "--clips" in sys.argv:
+        CLIPS_ARG = sys.argv[sys.argv.index("--clips") + 1]
     RESULTS.mkdir(exist_ok=True)
     logf = open(RESULTS / "log.txt", "w", encoding="utf-8")
     sys.stdout, sys.stderr = Tee(sys.stdout, logf), Tee(sys.stderr, logf)
@@ -334,7 +372,12 @@ def main():
 
     log("\nStep 1 of 3: finding good clips of your voice")
     segs, stt = transcribe(rec)
-    picked = pick_clips(segs)
+    write_transcript(segs)
+    if CLIPS_ARG:
+        log(f"Using the clips you chose: {CLIPS_ARG}")
+        picked = clips_from_times(CLIPS_ARG, segs)
+    else:
+        picked = pick_clips(segs)
     if not picked:
         log("Couldn't find any 8-15 second stretch of steady talking. Record again, talking without long pauses.")
         return 1
