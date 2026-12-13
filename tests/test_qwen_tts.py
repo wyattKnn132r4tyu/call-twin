@@ -59,3 +59,22 @@ def test_interruption_stops_generation_early():
         assert not voice.gpu.locked()
 
     asyncio.run(go())
+
+
+def test_runaway_voice_is_cut_off():
+    import numpy as np
+    from calltwin import qwen_tts
+
+    class Forever:
+        def generate_voice_clone_streaming(self, **kw):
+            while True:
+                yield np.zeros(24000, np.float32), 24000, None
+
+    v = qwen_tts.QwenVoice.__new__(qwen_tts.QwenVoice)
+    import threading
+    v.gpu = threading.Lock()
+    v.model = Forever()
+    v.ref_audio, v.ref_text, v.chunk_size = "r.wav", "hi", 4
+    total = sum(len(c) / sr for c, sr in v.stream("Hey, what's up?"))
+    assert total <= qwen_tts.max_seconds_for("Hey, what's up?") + 1
+    assert not v.gpu.locked()

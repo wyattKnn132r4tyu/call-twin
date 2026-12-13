@@ -22,6 +22,11 @@ from pipecat.services.settings import TTSSettings
 from pipecat.services.tts_service import TTSService
 
 
+def max_seconds_for(text: str) -> float:
+    """Generous ceiling on how long `text` should take to say (~15 chars/s normal speech)."""
+    return 3.0 + len(text) / 6.0
+
+
 class QwenVoice:
     """The loaded model plus your reference clip. One per process."""
 
@@ -52,16 +57,30 @@ class QwenVoice:
             return cls._instance
 
     def stream(self, text: str):
-        """Yields (float32 mono chunk, sample_rate). Blocking; run in a thread."""
+        """Yields (float32 mono chunk, sample_rate). Blocking; run in a thread.
+
+        Stops early if the model runs away (keeps talking far past the text;
+        seen in the voice test: "Hey, what's up?" ran 38 s)."""
+        limit_s = max_seconds_for(text)
         with self.gpu:
-            for chunk, sr, _timing in self.model.generate_voice_clone_streaming(
+            gen = self.model.generate_voice_clone_streaming(
                 text=text,
                 language="English",
                 ref_audio=self.ref_audio,
                 ref_text=self.ref_text,
                 chunk_size=self.chunk_size,
-            ):
-                yield np.asarray(chunk, dtype=np.float32).reshape(-1), sr
+            )
+            produced = 0.0
+            try:
+                for chunk, sr, _timing in gen:
+                    audio = np.asarray(chunk, dtype=np.float32).reshape(-1)
+                    yield audio, sr
+                    produced += len(audio) / sr
+                    if produced > limit_s:
+                        logger.warning(f"Voice ran on past {limit_s:.0f}s for {len(text)} chars; cut it off")
+                        break
+            finally:
+                gen.close()
 
     def render(self, text: str) -> tuple[np.ndarray, int]:
         """Whole clip at once (for the voicemail greeting)."""
