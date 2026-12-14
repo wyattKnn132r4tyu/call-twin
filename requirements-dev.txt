@@ -1,0 +1,3 @@
+-r requirements.txt
+pytest
+twilio  # only to check our signature code against Twilio's

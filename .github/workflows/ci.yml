@@ -1,0 +1,22 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      # The GPU pieces (faster-qwen3-tts, faster-whisper, torch) aren't needed for the tests.
+      - run: pip install "pipecat-ai[anthropic,silero,websocket]==1.18.0" "anthropic>=1.17,<2" fastapi uvicorn python-multipart httpx python-dotenv av numpy pytest twilio
+      - run: python -m pytest -q
+      - run: python -m py_compile calltwin/*.py voice-test/voice_test.py
