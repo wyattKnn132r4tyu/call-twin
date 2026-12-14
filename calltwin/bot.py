@@ -12,7 +12,11 @@ from pipecat.frames.frames import EndWorkerFrame, TTSSpeakFrame
 from pipecat.pipeline.pipeline import Pipeline
 from pipecat.pipeline.worker import PipelineParams, PipelineWorker, ProcessorUnusablePolicy
 from pipecat.processors.aggregators.llm_context import LLMContext
-from pipecat.processors.aggregators.llm_response_universal import LLMContextAggregatorPair
+from pipecat.audio.vad.silero import SileroVADAnalyzer
+from pipecat.processors.aggregators.llm_response_universal import (
+    LLMContextAggregatorPair,
+    LLMUserAggregatorParams,
+)
 from pipecat.processors.audio.audio_buffer_processor import AudioBufferProcessor
 from pipecat.services.anthropic.llm import AnthropicLLMService
 from pipecat.services.llm_service import FunctionCallParams
@@ -69,7 +73,11 @@ async def run_call(
     recorder = AudioBufferProcessor(num_channels=1, auto_start_recording=True)
 
     context = LLMContext(tools=[end_call])
-    user_agg, assistant_agg = LLMContextAggregatorPair(context)
+    # Without a VAD nothing ever marks "the caller stopped talking", so Whisper
+    # (which transcribes whole utterances) never runs and the twin goes silent.
+    user_agg, assistant_agg = LLMContextAggregatorPair(
+        context, user_params=LLMUserAggregatorParams(vad_analyzer=SileroVADAnalyzer())
+    )
 
     pipeline = Pipeline([transport.input(), stt, user_agg, llm, tts, transport.output(), recorder, assistant_agg])
     worker = PipelineWorker(
